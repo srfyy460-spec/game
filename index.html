@@ -5,68 +5,17 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>قیمت لحظه‌ای دلار و طلا</title>
     <style>
-        body {
-            font-family: Tahoma, Arial, sans-serif;
-            background-color: #f4f4f9;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            height: 100vh;
-            margin: 0;
-        }
-        .container {
-            background-color: white;
-            padding: 40px;
-            border-radius: 12px;
-            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
-            text-align: center;
-            min-width: 350px;
-        }
-        h1 {
-            color: #333;
-            margin-bottom: 30px;
-            font-size: 1.5rem;
-        }
-        .price-item {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 15px 0;
-            border-bottom: 1px solid #eee;
-        }
-        .price-item:last-child {
-            border-bottom: none;
-        }
-        .label {
-            font-size: 1.1em;
-            color: #555;
-        }
-        .value {
-            font-size: 1.3em;
-            font-weight: bold;
-            color: #2c3e50;
-            direction: ltr;
-        }
-        .unit {
-            font-size: 0.8em;
-            color: #888;
-            margin-right: 5px;
-        }
-        #loading {
-            color: #888;
-            font-style: italic;
-            margin-bottom: 20px;
-        }
-        .error {
-            color: #e74c3c;
-            font-size: 0.9em;
-            margin-top: 10px;
-        }
-        #last-updated {
-            margin-top: 20px;
-            font-size: 0.8em;
-            color: #aaa;
-        }
+        body { font-family: Tahoma, Arial, sans-serif; background:#f4f4f9; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; }
+        .container { background:#fff; padding:40px; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,.1); text-align:center; min-width:350px; }
+        h1 { color:#333; margin-bottom:30px; font-size:1.5rem; }
+        .price-item { display:flex; justify-content:space-between; align-items:center; padding:15px 0; border-bottom:1px solid #eee; }
+        .price-item:last-child { border-bottom:none; }
+        .label { font-size:1.1em; color:#555; }
+        .value { font-size:1.3em; font-weight:bold; color:#2c3e50; direction:ltr; }
+        .unit { font-size:.8em; color:#888; margin-right:5px; }
+        #loading { color:#888; font-style:italic; margin-bottom:20px; }
+        .error { color:#e74c3c; font-size:.9em; margin-top:10px; }
+        #last-updated { margin-top:20px; font-size:.8em; color:#aaa; }
     </style>
 </head>
 <body>
@@ -74,8 +23,7 @@
         <h1>قیمت لحظه‌ای بازار</h1>
         <div id="loading">در حال دریافت اطلاعات...</div>
         <div id="error-msg" class="error" style="display:none;"></div>
-
-        <div id="prices" style="display: none;">
+        <div id="prices" style="display:none;">
             <div class="price-item">
                 <span class="label">دلار آمریکا</span>
                 <span class="value" id="usd-price">---</span>
@@ -92,78 +40,54 @@
                 <span class="unit">تومان</span>
             </div>
         </div>
-
         <p id="last-updated">آخرین به‌روزرسانی: ---</p>
     </div>
-
     <script>
-        // فرمت‌بندی اعداد به فارسی
         function formatNumber(num) {
             if (num === null || num === undefined || isNaN(num)) return '---';
             return num.toLocaleString('fa-IR');
         }
 
-        // دریافت داده‌ها از رابط TGJU
         async function fetchPrices() {
             const loadingEl = document.getElementById('loading');
             const errorEl = document.getElementById('error-msg');
             const pricesEl = document.getElementById('prices');
 
             try {
-                // افزودن مهر زمانی برای جلوگیری از حافظه پنهان
-                const url = 'https://call1.tgju.org/ajax.json?_=' + Date.now();
-                const response = await fetch(url, {
-                    method: 'GET',
-                    headers: { 'Accept': 'application/json' }
-                });
+                // استفاده از پراکسی عمومی برای دور زدن CORS مرورگر
+                const tgjuUrl = 'https://call1.tgju.org/ajax.json?_=' + Date.now();
+                const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(tgjuUrl);
 
-                if (!response.ok) throw new Error('شبکه درخواست را پاسخ نداد: ' + response.status);
+                const response = await fetch(proxyUrl);
+                if (!response.ok) throw new Error('پاسخ شبکه: ' + response.status);
 
                 const data = await response.json();
-                // رابط TGJU معمولاً داده‌ها را در فیلد current قرار می‌دهد
                 const current = data.current || data;
 
-                // استخراج فیلدها (واحد اصلی ریال است، نیاز به تقسیم بر 10 برای تبدیل به تومان دارد)
-                // price_dollar_rl = دلار بازار آزاد، geram18 = گرم طلای 18 عیار، sekee = سکه امامی
+                // TGJU قیمت‌ها را به ریال برمی‌گرداند؛ تقسیم بر ۱۰ برای تومان
                 const usdRial = parseFloat(current.price_dollar_rl?.p);
                 const goldRial = parseFloat(current.geram18?.p);
                 const coinRial = parseFloat(current.sekee?.p);
 
-                if (isNaN(usdRial) || isNaN(goldRial)) {
-                    throw new Error('ساختار داده غیرعادی است، لطفاً فیلدهای رابط را بررسی کنید');
-                }
+                if (isNaN(usdRial) || isNaN(goldRial)) throw new Error('ساختار داده نامشخص است');
 
-                // تبدیل به تومان و به‌روزرسانی DOM
                 document.getElementById('usd-price').textContent = formatNumber(usdRial / 10);
                 document.getElementById('gold-price').textContent = formatNumber(goldRial / 10);
                 document.getElementById('coin-price').textContent = isNaN(coinRial) ? '---' : formatNumber(coinRial / 10);
 
-                // به‌روزرسانی زمان
-                const now = new Date().toLocaleTimeString('fa-IR');
-                document.getElementById('last-updated').textContent = 'آخرین به‌روزرسانی: ' + now;
-
-                // تغییر وضعیت نمایش
+                document.getElementById('last-updated').textContent = 'آخرین به‌روزرسانی: ' + new Date().toLocaleTimeString('fa-IR');
                 loadingEl.style.display = 'none';
                 pricesEl.style.display = 'block';
                 errorEl.style.display = 'none';
-
             } catch (error) {
-                console.error('خطای دریافت:', error);
+                console.error(error);
                 loadingEl.style.display = 'none';
                 errorEl.style.display = 'block';
-                // نمایش راهنمای خطای CORS
-                if (error.message.includes('Failed to fetch') || error.name === 'TypeError') {
-                    errorEl.textContent = 'خطای اتصال: ممکن است توسط محدودیت CORS مرورگر مسدود شده باشد. لطفاً از یک سرویس پراکسی برای باز کردن صفحه استفاده کنید، یا کد را در سمت سرور اجرا کنید.';
-                } else {
-                    errorEl.textContent = 'خطای دریافت: ' + error.message;
-                }
+                errorEl.textContent = 'خطا در دریافت داده. ممکن است سرویس پراکسی موقتاً از کار افتاده باشد.';
             }
         }
 
-        // اجرای اولیه
         fetchPrices();
-
-        // به‌روزرسانی خودکار هر 30 ثانیه
         setInterval(fetchPrices, 30000);
     </script>
 </body>
