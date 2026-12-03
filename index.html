@@ -3,19 +3,20 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>قیمت لحظه‌ای دلار و طلا</title>
+    <title>قیمت لحظه‌ای بازار</title>
     <style>
-        body { font-family: Tahoma, Arial, sans-serif; background:#f4f4f9; display:flex; justify-content:center; align-items:center; height:100vh; margin:0; }
-        .container { background:#fff; padding:40px; border-radius:12px; box-shadow:0 4px 15px rgba(0,0,0,.1); text-align:center; min-width:350px; }
-        h1 { color:#333; margin-bottom:30px; font-size:1.5rem; }
-        .price-item { display:flex; justify-content:space-between; align-items:center; padding:15px 0; border-bottom:1px solid #eee; }
-        .price-item:last-child { border-bottom:none; }
-        .label { font-size:1.1em; color:#555; }
-        .value { font-size:1.3em; font-weight:bold; color:#2c3e50; direction:ltr; }
-        .unit { font-size:.8em; color:#888; margin-right:5px; }
-        #loading { color:#888; font-style:italic; margin-bottom:20px; }
-        .error { color:#e74c3c; font-size:.9em; margin-top:10px; }
-        #last-updated { margin-top:20px; font-size:.8em; color:#aaa; }
+        body { font-family: Tahoma, Arial, sans-serif; background: #f4f4f9; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; padding: 20px; }
+        .container { background: #fff; padding: 30px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,.1); min-width: 380px; max-width: 500px; width: 100%; }
+        h1 { color: #333; margin-bottom: 25px; font-size: 1.3rem; text-align: center; }
+        .price-item { display: flex; justify-content: space-between; align-items: center; padding: 12px 0; border-bottom: 1px solid #eee; }
+        .price-item:last-child { border-bottom: none; }
+        .label { font-size: 1em; color: #555; }
+        .value { font-size: 1.15em; font-weight: bold; color: #2c3e50; direction: ltr; }
+        .unit { font-size: 0.75em; color: #888; margin-right: 5px; }
+        #loading { color: #888; font-style: italic; text-align: center; margin-bottom: 15px; }
+        .error { color: #e74c3c; font-size: 0.85em; margin-top: 12px; text-align: center; }
+        #last-updated { margin-top: 20px; font-size: 0.75em; color: #aaa; text-align: center; }
+        .section-title { font-size: 0.85em; color: #999; margin-top: 15px; margin-bottom: 5px; padding-top: 10px; border-top: 1px dashed #ddd; }
     </style>
 </head>
 <body>
@@ -23,15 +24,39 @@
         <h1>قیمت لحظه‌ای بازار</h1>
         <div id="loading">در حال دریافت اطلاعات...</div>
         <div id="error-msg" class="error" style="display:none;"></div>
-        <div id="prices" style="display:none;">
+
+        <div id="prices" style="display: none;">
+            <div class="section-title">ارز</div>
             <div class="price-item">
                 <span class="label">دلار آمریکا</span>
                 <span class="value" id="usd-price">---</span>
                 <span class="unit">تومان</span>
             </div>
             <div class="price-item">
+                <span class="label">یورو</span>
+                <span class="value" id="eur-price">---</span>
+                <span class="unit">تومان</span>
+            </div>
+            <div class="price-item">
+                <span class="label">درهم امارات</span>
+                <span class="value" id="aed-price">---</span>
+                <span class="unit">تومان</span>
+            </div>
+            <div class="price-item">
+                <span class="label">پوند انگلیس</span>
+                <span class="value" id="gbp-price">---</span>
+                <span class="unit">تومان</span>
+            </div>
+
+            <div class="section-title">طلا و سکه</div>
+            <div class="price-item">
+                <span class="label">طلای ۲۴ عیار (هر گرم)</span>
+                <span class="value" id="gold24-price">---</span>
+                <span class="unit">تومان</span>
+            </div>
+            <div class="price-item">
                 <span class="label">طلای ۱۸ عیار (هر گرم)</span>
-                <span class="value" id="gold-price">---</span>
+                <span class="value" id="gold18-price">---</span>
                 <span class="unit">تومان</span>
             </div>
             <div class="price-item">
@@ -40,8 +65,10 @@
                 <span class="unit">تومان</span>
             </div>
         </div>
+
         <p id="last-updated">آخرین به‌روزرسانی: ---</p>
     </div>
+
     <script>
         function formatNumber(num) {
             if (num === null || num === undefined || isNaN(num)) return '---';
@@ -54,9 +81,9 @@
             const pricesEl = document.getElementById('prices');
 
             try {
-                // استفاده از پراکسی عمومی برای دور زدن CORS مرورگر
+                // استفاده از پروکسی codetabs برای دور زدن CORS
                 const tgjuUrl = 'https://call1.tgju.org/ajax.json?_=' + Date.now();
-                const proxyUrl = 'https://api.allorigins.win/raw?url=' + encodeURIComponent(tgjuUrl);
+                const proxyUrl = 'https://api.codetabs.com/v1/proxy?quest=' + encodeURIComponent(tgjuUrl);
 
                 const response = await fetch(proxyUrl);
                 if (!response.ok) throw new Error('پاسخ شبکه: ' + response.status);
@@ -64,26 +91,34 @@
                 const data = await response.json();
                 const current = data.current || data;
 
-                // TGJU قیمت‌ها را به ریال برمی‌گرداند؛ تقسیم بر ۱۰ برای تومان
-                const usdRial = parseFloat(current.price_dollar_rl?.p);
-                const goldRial = parseFloat(current.geram18?.p);
-                const coinRial = parseFloat(current.sekee?.p);
+                const usdRial = parseFloat(String(current.price_dollar_rl?.p).replace(/,/g, ''));
+                const eurRial = parseFloat(String(current.price_eur?.p).replace(/,/g, ''));
+                const aedRial = parseFloat(String(current.price_aed?.p).replace(/,/g, ''));
+                const gbpRial = parseFloat(String(current.price_gbp?.p).replace(/,/g, ''));
+                const gold24Rial = parseFloat(String(current.geram24?.p).replace(/,/g, ''));
+                const gold18Rial = parseFloat(String(current.geram18?.p).replace(/,/g, ''));
+                const coinRial = parseFloat(String(current.sekee?.p).replace(/,/g, ''));
 
-                if (isNaN(usdRial) || isNaN(goldRial)) throw new Error('ساختار داده نامشخص است');
+                if (isNaN(usdRial)) throw new Error('ساختار داده نامشخص است');
 
                 document.getElementById('usd-price').textContent = formatNumber(usdRial / 10);
-                document.getElementById('gold-price').textContent = formatNumber(goldRial / 10);
+                document.getElementById('eur-price').textContent = isNaN(eurRial) ? '---' : formatNumber(eurRial / 10);
+                document.getElementById('aed-price').textContent = isNaN(aedRial) ? '---' : formatNumber(aedRial / 10);
+                document.getElementById('gbp-price').textContent = isNaN(gbpRial) ? '---' : formatNumber(gbpRial / 10);
+                document.getElementById('gold24-price').textContent = isNaN(gold24Rial) ? '---' : formatNumber(gold24Rial / 10);
+                document.getElementById('gold18-price').textContent = isNaN(gold18Rial) ? '---' : formatNumber(gold18Rial / 10);
                 document.getElementById('coin-price').textContent = isNaN(coinRial) ? '---' : formatNumber(coinRial / 10);
 
                 document.getElementById('last-updated').textContent = 'آخرین به‌روزرسانی: ' + new Date().toLocaleTimeString('fa-IR');
                 loadingEl.style.display = 'none';
                 pricesEl.style.display = 'block';
                 errorEl.style.display = 'none';
+
             } catch (error) {
                 console.error(error);
                 loadingEl.style.display = 'none';
                 errorEl.style.display = 'block';
-                errorEl.textContent = 'خطا در دریافت داده. ممکن است سرویس پراکسی موقتاً از کار افتاده باشد.';
+                errorEl.textContent = 'خطا: ' + error.message + ' — اگر باز هم خطا داد، پروکسی هم در دسترس نیست و باید سرور راه‌اندازی کنید.';
             }
         }
 
